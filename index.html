@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presidential Approval Ratings at 15 Months</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f9f8f5;
+      color: #1a1a18;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #1a1a18;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #5f5e5a;
+      margin-bottom: 1.75rem;
+      line-height: 1.5;
+    }
+
+    .controls {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .toggle-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toggle-label {
+      font-size: 11px;
+      color: #888780;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 500;
+    }
+
+    .btn-row {
+      display: flex;
+      border: 0.5px solid #b4b2a9;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .btn {
+      padding: 6px 14px;
+      font-size: 13px;
+      color: #5f5e5a;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    .btn.active {
+      background: #e8e7e2;
+      color: #1a1a18;
+      font-weight: 500;
+    }
+
+    .btn:hover:not(.active) {
+      background: #f1f0eb;
+    }
+
+    .btn:not(:last-child) {
+      border-right: 0.5px solid #b4b2a9;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #5f5e5a;
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .source-note {
+      font-size: 11px;
+      color: #888780;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body { background: #1c1c1a; color: #e8e7e2; }
+      h1 { color: #e8e7e2; }
+      .subtitle { color: #888780; }
+      .toggle-label { color: #888780; }
+      .btn-row { border-color: #444441; }
+      .btn { color: #888780; }
+      .btn.active { background: #2c2c2a; color: #e8e7e2; }
+      .btn:hover:not(.active) { background: #242422; }
+      .btn:not(:last-child) { border-right-color: #444441; }
+      .legend { color: #888780; }
+      .source-note { color: #888780; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Presidential approval at 15 months</h1>
+    <p class="subtitle">
+      Approval rating approximately 15 months into each term (≈ April of year 2).<br>
+      Two-term presidents are labeled I / II to distinguish terms.
+    </p>
+
+    <div class="controls">
+      <div class="toggle-group">
+        <div class="toggle-label">Presidents shown</div>
+        <div class="btn-row">
+          <button class="btn active" id="btn-all" onclick="setScope('all')">All terms</button>
+          <button class="btn" id="btn-2nd" onclick="setScope('second')">Second terms only</button>
+        </div>
+      </div>
+      <div class="toggle-group">
+        <div class="toggle-label">Sort order</div>
+        <div class="btn-row">
+          <button class="btn active" id="btn-approval" onclick="setSort('approval')">By approval</button>
+          <button class="btn" id="btn-date" onclick="setSort('date')">By date</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><span class="legend-dot" style="background:#3266ad;"></span>Democrat</span>
+      <span><span class="legend-dot" style="background:#c0392b;"></span>Republican</span>
+      <span><span class="legend-dot" style="background:#e67e22; border: 2px solid #c0392b;"></span>Trump II (current)</span>
+    </div>
+
+    <div class="chart-wrap" id="chart-wrap">
+      <canvas id="myChart" role="img" aria-label="Interactive horizontal bar chart of presidential approval ratings at 15 months into each term.">Presidential approval ratings at approximately April of year 2 of each term.</canvas>
+    </div>
+
+    <p class="source-note">
+      Sources: Gallup historical polls; RealClearPolitics average (Trump II).<br>
+      All figures approximate for April of year 2 of each term.
+    </p>
+  </div>
+
+  <script>
+    const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const textColor = isDark ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.6)';
+    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+    const DEM = '#3266ad', REP = '#c0392b', CUR = '#e67e22';
+
+    const allData = [
+      { label: 'Truman I (Apr 1946)',      val: 50, party: 'D', second: false, year: 1946 },
+      { label: 'Eisenhower I (Apr 1954)',  val: 66, party: 'R', second: false, year: 1954 },
+      { label: 'Eisenhower II (Apr 1957)', val: 72, party: 'R', second: true,  year: 1957 },
+      { label: 'Kennedy (Apr 1962)',        val: 73, party: 'D', second: false, year: 1962 },
+      { label: 'LBJ (Apr 1965)',           val: 69, party: 'D', second: false, year: 1965 },
+      { label: 'Nixon I (Apr 1970)',        val: 56, party: 'R', second: false, year: 1970 },
+      { label: 'Nixon II (Apr 1973)',       val: 54, party: 'R', second: true,  year: 1973 },
+      { label: 'Carter (Apr 1978)',         val: 40, party: 'D', second: false, year: 1978 },
+      { label: 'Reagan I (Apr 1982)',       val: 45, party: 'R', second: false, year: 1982 },
+      { label: 'Reagan II (Apr 1986)',      val: 62, party: 'R', second: true,  year: 1986 },
+      { label: 'Bush Sr. (Apr 1990)',       val: 68, party: 'R', second: false, year: 1990 },
+      { label: 'Clinton I (Apr 1994)',      val: 51, party: 'D', second: false, year: 1994 },
+      { label: 'Clinton II (Apr 1998)',     val: 65, party: 'D', second: true,  year: 1998 },
+      { label: 'GW Bush I (Apr 2002)',      val: 77, party: 'R', second: false, year: 2002 },
+      { label: 'GW Bush II (Apr 2006)',     val: 36, party: 'R', second: true,  year: 2006 },
+      { label: 'Obama I (Apr 2010)',        val: 47, party: 'D', second: false, year: 2010 },
+      { label: 'Obama II (Apr 2014)',       val: 44, party: 'D', second: true,  year: 2014 },
+      { label: 'Trump I (Apr 2018)',        val: 42, party: 'R', second: false, year: 2018 },
+      { label: 'Biden (Apr 2022)',          val: 41, party: 'D', second: false, year: 2022 },
+      { label: 'Trump II (Apr 2026)',       val: 41, party: 'R', second: true,  year: 2026, current: true },
+    ];
+
+    let scope = 'all', sortBy = 'approval';
+    let chart;
+
+    function getColor(d) {
+      return d.current ? CUR : (d.party === 'R' ? REP : DEM);
+    }
+
+    function buildChart() {
+      let rows = scope === 'second' ? allData.filter(d => d.second) : [...allData];
+      if (sortBy === 'approval') {
+        rows.sort((a, b) => b.val - a.val);
+      } else {
+        rows.sort((a, b) => a.year - b.year);
+      }
+
+      const labels = rows.map(d => d.label);
+      const values = rows.map(d => d.val);
+      const bgColors = rows.map(d => getColor(d) + (d.current ? '' : 'cc'));
+      const borderColors = rows.map(d => d.party === 'R' ? REP : DEM);
+      const borderWidths = rows.map(d => d.current ? 2 : 0);
+
+      const h = Math.max(rows.length * 34 + 60, 200);
+      document.getElementById('chart-wrap').style.height = h + 'px';
+
+      if (chart) chart.destroy();
+      const ctx = document.getElementById('myChart').getContext('2d');
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: borderWidths,
+            borderRadius: 3,
+            indexAxis: 'y',
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 300 },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ' ' + ctx.raw + '% approval' } }
+          },
+          scales: {
+            y: {
+              ticks: { color: textColor, font: { size: 12 }, autoSkip: false },
+              grid: { color: gridColor }
+            },
+            x: {
+              min: 0,
+              max: 100,
+              ticks: { color: textColor, font: { size: 12 }, callback: v => v + '%' },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
+    function setScope(s) {
+      scope = s;
+      document.getElementById('btn-all').classList.toggle('active', s === 'all');
+      document.getElementById('btn-2nd').classList.toggle('active', s === 'second');
+      buildChart();
+    }
+
+    function setSort(s) {
+      sortBy = s;
+      document.getElementById('btn-approval').classList.toggle('active', s === 'approval');
+      document.getElementById('btn-date').classList.toggle('active', s === 'date');
+      buildChart();
+    }
+
+    buildChart();
+  </script>
+</body>
+</html>
